@@ -26,6 +26,10 @@ class Flib < Formula
     ENV["UV_PYTHON_DOWNLOADS"] = "never" # only the Homebrew Python declared above
     ENV["UV_CACHE_DIR"] = buildpath/".uv-cache"
     ENV["UV_NO_PROGRESS"] = "1"
+    # PyYAML has no wheel for this Python and is built from its (hash-checked) sdist:
+    # without its optional libyaml extension, so it never links to whatever libyaml
+    # happens to be installed. flib reads only small YAML files.
+    ENV["PYYAML_FORCE_LIBYAML"] = "0"
 
     virtualenv_create(libexec, "python3.15", system_site_packages: false)
     python = libexec/"bin/python"
