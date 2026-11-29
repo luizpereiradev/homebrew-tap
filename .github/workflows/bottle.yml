@@ -96,8 +96,10 @@ jobs:
         id: files
         working-directory: bottles
         run: |
-          version="$(jq -r 'first(.[]).formula.pkg_version' ./*.json)"
-          echo "tag=flib-${version}" >> "$GITHUB_OUTPUT"
+          # One version across every bottle, or nothing is published.
+          versions="$(jq -r 'first(.[]).formula.pkg_version' ./*.json | sort -u)"
+          test "$(echo "$versions" | wc -l | tr -d ' ')" = 1
+          echo "tag=flib-${versions}" >> "$GITHUB_OUTPUT"
           for json in ./*.json; do
             local_name="$(jq -r 'first(.[]).bottle.tags | first(.[]).local_filename' "$json")"
             name="$(jq -r 'first(.[]).bottle.tags | first(.[]).filename' "$json")"
