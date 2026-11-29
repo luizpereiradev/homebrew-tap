@@ -11,7 +11,7 @@ flib simulate    # shows what it would do, without moving anything
 ```
 
 macOS on Apple silicon only. `brew info luizpereiradev/tap/flib` shows the
-version it installs; when that is a pre-release (such as `0.1.0-rc1`), its
+version it installs; when that is a pre-release (such as `0.1.0-rc2`), its
 caveats say so.
 
 ## What it installs
@@ -29,9 +29,7 @@ caveats say so.
 - The build backends the lock does not cover (hatchling for flib;
   setuptools and Cython for PyYAML, which has no wheel for this Python and is
   built from its hash-checked sdist, without its optional C extension) come
-  pinned with hashes from the release's `build-constraints.txt`, from
-  v0.1.0-rc2 on. v0.1.0-rc1 has no such file: uv then picks them ignoring
-  releases younger than 7 days.
+  pinned with hashes from the release's `build-constraints.txt`.
 - Bytecode compiled after pouring (`post_install`; bottles never carry it), so
   running flib writes nothing into the keg.
 
@@ -73,9 +71,7 @@ interpreter that loads the Python framework through `opt` and is signed ad
 hoc as `io.github.luizpereiradev.file-librarian.python`, next to a small
 environment pointing at the keg's packages. It lives outside the versioned
 keg, so it survives `brew upgrade flib` and patch upgrades of Python, and
-running processes are that file, not Homebrew's shared `Python.app`. (This
-needs file-librarian after v0.1.0-rc1; rc1 itself still records the
-versioned keg path.)
+running processes are that file, not Homebrew's shared `Python.app`.
 
 ## Updating
 
