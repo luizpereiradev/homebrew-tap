@@ -56,7 +56,7 @@ class Flib < Formula
     notes = <<~EOS
       The MCP server is included: `flib mcp` lets Claude and other assistants
       search your library:
-  https://github.com/luizpereiradev/file-librarian/blob/main/docs/mcp.md
+        https://github.com/luizpereiradev/file-librarian/blob/main/docs/mcp.md
 
       First steps:
         flib init       # a few questions and a trial on copies of your files
