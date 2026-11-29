@@ -15,7 +15,6 @@ if find "$(brew --prefix flib)/" -name '*.pyc' -newer "${stamp}" | grep -q .; th
   exit 1
 fi
 
-
 interpreter="${prefix}/var/flib/bin/flib-python"
 made="$("${python}" -I -B -c 'from file_librarian import scheduler; print(scheduler.prepare_interpreter())')"
 recorded="$("${python}" -I -B -c 'from file_librarian import scheduler; print(scheduler.program()[0])')"

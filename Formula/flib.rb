@@ -12,7 +12,6 @@ class Flib < Formula
     regex(/^v?(\d+(?:\.\d+)+)$/i)
   end
 
-
   depends_on "uv" => :build
   # The lock has macOS wheels of cryptography for arm64 only: on Intel, uv would build
   # it from its sdist, with Rust.
