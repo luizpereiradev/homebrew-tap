@@ -14,9 +14,9 @@ class Flib < Formula
 
   bottle do
     root_url "https://github.com/luizpereiradev/homebrew-tap/releases/download/flib-0.1.0-rc1"
-    rebuild 1
-    sha256 cellar: :any, arm64_tahoe:   "09823d06aebdb01d55dccdad1ee5d696d96a208025440a3236fabae1a548a713"
-    sha256 cellar: :any, arm64_sequoia: "0801f8edbb40db506e93a64dcadf9edd4c77140fec0c1a3112812d06e05b8284"
+    rebuild 2
+    sha256 arm64_tahoe:   "eb2b5321d040b3d170f3caca21d1e3076720328fad765976c0cc988d32f687ca"
+    sha256 arm64_sequoia: "911bd7da5066305a71d3b1af8713433d43d34fe5af8a8a43c130cbe406becd0a"
   end
 
   depends_on "uv" => :build
