@@ -150,7 +150,9 @@ version without letters. If a release needs a different Python, change
   the repository owner. Its build jobs are read-only; only its publish job
   can write (`contents: write` for the release and the bottle block,
   `id-token`/`attestations: write` for the provenance), and it builds
-  nothing.
+  nothing. It pushes the bottle block to `main` with the workflow's own
+  token: if branch protection or a ruleset is added to `main`, give GitHub
+  Actions a bypass for it, or that push (and so the publish) fails.
 - Actions are pinned by commit SHA, jobs get the least permissions they need,
   `brew` gets a GitHub token only for `audit --online` (never in a build,
   which runs code from PyPI), and zizmor lints the workflows.

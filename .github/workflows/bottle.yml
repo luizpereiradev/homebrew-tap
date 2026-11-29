@@ -23,7 +23,7 @@ defaults:
 jobs:
   build:
     name: Build the bottle (${{ matrix.os }})
-    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    if: github.ref == 'refs/heads/main' && github.triggering_actor == github.repository_owner
     strategy:
       fail-fast: true
       matrix:
@@ -71,7 +71,7 @@ jobs:
   publish:
     name: Publish the bottles and their bottle block
     needs: build
-    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    if: github.ref == 'refs/heads/main' && github.triggering_actor == github.repository_owner
     runs-on: macos-15
     timeout-minutes: 20
     permissions:
