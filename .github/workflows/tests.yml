@@ -1,9 +1,10 @@
 name: Tests
 
-# Pull requests: brew test-bot audits, builds and tests the changed formulae and
-# builds their bottles, kept as artifacts; publish.yml, run by hand by the owner,
-# uploads them. Pushes to main: install what users get (the published bottle when
-# there is one) and test it.
+# Pull requests: brew test-bot audits, builds, tests and bottles the changed
+# formulae, and the bottle is poured and checked. Nothing a pull request builds is
+# kept: bottle.yml builds the published bottles from main after the merge. Pushes
+# to main: install what users get (the published bottle when there is one) and
+# test it.
 
 on:
   push:
@@ -54,12 +55,6 @@ jobs:
         run: brew audit --strict --online --formula luizpereiradev/tap/flib
       - name: Build, test and bottle
         run: brew test-bot --only-formulae --skip-online-checks
-      - name: Upload bottles as artifact
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: bottles_${{ matrix.os }}
-          path: "*.bottle.*"
       - name: Pour the bottle and check what it installs
         run: |
           brew uninstall --force flib || true
