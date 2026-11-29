@@ -42,16 +42,14 @@ class Flib < Formula
     bin.install_symlink libexec/"bin/flib"
   end
 
-  def post_install
-    # flib-python: flib's own copy of the interpreter, which its daily run, watch mode
-    # and menu bar item run (macOS grants folder access to it alone; see
-    # `flib schedule`). Made here, after Homebrew has finished with the keg, so it is
-    # byte for byte the interpreter flib runs on, and remade by every upgrade, so an
-    # agent naming it through the opt path finds it. No LaunchAgent is touched.
-    interpreter = libexec/"bin/flib-python"
-    rm(interpreter) if interpreter.exist?
-    cp (libexec/"bin/python").realpath, interpreter
-    chmod 0755, interpreter
+  # flib-python: flib's own copy of the interpreter, which its daily run, watch mode
+  # and menu bar item run (macOS grants folder access to it alone; see
+  # `flib schedule`). Made after Homebrew has finished with the keg, so it is byte for
+  # byte the interpreter flib runs on, and remade by every upgrade, so an agent naming
+  # it through the opt path finds it. No LaunchAgent is touched.
+  post_install_steps do
+    copy "bin/python", "bin/flib-python", source_base: :libexec, target_base: :libexec
+    set_permissions "bin/flib-python", "0755", base: :libexec, recursive: false
   end
 
   def caveats
