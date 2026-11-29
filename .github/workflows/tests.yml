@@ -1,5 +1,10 @@
 name: Tests
 
+# Pull requests: brew test-bot audits, builds and tests the changed formulae and
+# builds their bottles, kept as artifacts; publish.yml, run by hand by the owner,
+# uploads them. Pushes to main: install what users get (the published bottle when
+# there is one) and test it.
+
 on:
   push:
     branches: [main]
@@ -12,11 +17,64 @@ concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+defaults:
+  run:
+    shell: bash -xeuo pipefail {0}
+
 jobs:
-  formula:
-    name: style, audit, install and test flib
-    # Pinned image, as in file-librarian's own CI; review it with that one.
-    runs-on: macos-15
+  test-bot:
+    name: test-bot and bottle (${{ matrix.os }})
+    if: github.event_name == 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        # arm64 only (the formula depends on it): the macOS file-librarian's CI
+        # uses, and the newest image.
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      HOMEBREW_NO_ANALYTICS: "1"
+    steps:
+      # Actions are pinned to full commit SHAs; Dependabot keeps them current.
+      # No GitHub token for brew: nothing it builds (which runs code from PyPI) needs one.
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@ceec4e8419bb3c97ce96e9dda7738499ed5f869d # 2026.11.14.1
+        with:
+          brew-gh-api-token: ""
+      - run: brew test-bot --only-cleanup-before
+      - run: brew test-bot --only-setup
+      - run: brew test-bot --only-tap-syntax
+      - name: Audit (online)
+        # The only step with a token: brew audit --online asks GitHub about the repository.
+        env:
+          HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
+        run: brew audit --strict --online --formula luizpereiradev/tap/flib
+      - name: Build, test and bottle
+        run: brew test-bot --only-formulae --skip-online-checks
+      - name: Upload bottles as artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bottles_${{ matrix.os }}
+          path: "*.bottle.*"
+      - name: Pour the bottle and check what it installs
+        run: |
+          brew uninstall --force flib || true
+          brew install ./flib--*.bottle*.tar.gz
+          brew test luizpereiradev/tap/flib
+          bash "$(brew --repository luizpereiradev/tap)/.github/check-install.sh"
+
+  installed:
+    name: install and test (${{ matrix.os }})
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -24,26 +82,24 @@ jobs:
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_ANALYTICS: "1"
     steps:
-      # Actions are pinned to full commit SHAs; Dependabot keeps them current.
-      # setup-homebrew checks this repository out as the luizpereiradev/tap tap.
-      - uses: Homebrew/actions/setup-homebrew@ceec4e8419bb3c97ce96e9dda7738499ed5f869d # 2026.11.14.1
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@ceec4e8419bb3c97ce96e9dda7738499ed5f869d # 2026.11.14.1
+        with:
+          brew-gh-api-token: ""
       - name: Style
         run: brew style luizpereiradev/tap
-      - name: Audit
+      - name: Audit (online)
+        env:
+          HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
         run: brew audit --strict --online --formula luizpereiradev/tap/flib
-      - name: Install (builds the environment from the tag's uv.lock)
-        run: time brew install --build-from-source --verbose luizpereiradev/tap/flib
+      - name: Install (the published bottle when there is one for this macOS)
+        run: time brew install --verbose luizpereiradev/tap/flib
       - name: Test (offline)
         run: brew test --verbose luizpereiradev/tap/flib
       - name: Linkage
         run: brew linkage --test luizpereiradev/tap/flib
-      - name: What the install records for LaunchAgents
-        # The interpreter flib's agents would run: the opt path once flib knows it
-        # (file-librarian after v0.1.0-rc1), the versioned Cellar path before.
-        run: |
-          libexec="$(brew --prefix flib)/libexec"
-          "$libexec/bin/python" -I -c 'from file_librarian import scheduler; print(scheduler.program()[0])'
-          test -x "$libexec/bin/flib-python"
+      - name: What the agents would run
+        run: bash "$(brew --repository luizpereiradev/tap)/.github/check-install.sh"
       - name: Uninstall
         run: brew uninstall flib
 

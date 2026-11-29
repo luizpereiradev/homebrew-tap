@@ -13,13 +13,19 @@ class Flib < Formula
   end
 
   depends_on "uv" => :build
+  # The lock has macOS wheels of cryptography for arm64 only: on Intel, uv would build
+  # it from its sdist, with Rust.
+  depends_on arch: :arm64
   depends_on :macos
   depends_on "python@3.15"
 
-  # The Python packages come from the uv.lock inside the tarball above, the same way
-  # scripts/install.sh installs them: every version pinned and every file checked
-  # against its sha256. uv downloads them from PyPI while building, so the build
-  # needs the network; post-install and the test never do.
+  # The Python packages come from the uv.lock inside the tarball above: every version
+  # pinned and every package file checked against its sha256 in the lock. uv downloads
+  # them from PyPI while building, so the build needs the network; post-install and
+  # the test never do. The build backends the lock does not cover (hatchling for flib;
+  # setuptools and Cython for PyYAML's sdist) are pinned with hashes in the tarball's
+  # build-constraints.txt from v0.1.0-rc2 on; v0.1.0-rc1 has no such file, and uv
+  # resolves them under the project's 7-day quarantine.
   allow_network_access! :build
 
   def install
@@ -33,27 +39,46 @@ class Flib < Formula
 
     virtualenv_create(libexec, "python3.15", system_site_packages: false)
     python = libexec/"bin/python"
+    build = []
+    if File.exist?("build-constraints.txt")
+      build = ["--build-constraints", "build-constraints.txt", "--require-build-hashes"]
+    end
 
     # Exactly the locked versions, with their hashes, including the `mcp` extra.
     system "uv", "export", "--frozen", "--no-dev", "--no-emit-project", "--extra", "mcp",
            "--no-header", "--output-file", "locked.txt"
     system "uv", "pip", "install", "--python", python, "--require-hashes",
-           "--requirements", "locked.txt"
+           "--requirements", "locked.txt", *build
     # flib itself, from this tarball, and nothing more.
-    system "uv", "pip", "install", "--python", python, "--no-deps", "."
+    system "uv", "pip", "install", "--python", python, "--no-deps", ".", *build
     system "uv", "pip", "check", "--python", python
 
     bin.install_symlink libexec/"bin/flib"
   end
 
-  # flib-python: flib's own copy of the interpreter, which its daily run, watch mode
-  # and menu bar item run (macOS grants folder access to it alone; see
-  # `flib schedule`). Made after Homebrew has finished with the keg, so it is byte for
-  # byte the interpreter flib runs on, and remade by every upgrade, so an agent naming
-  # it through the opt path finds it. No LaunchAgent is touched.
+  # The daily run, watch mode and menu bar item run flib-python, flib's own interpreter,
+  # which flib makes outside the keg, in var/flib, the first time one of them is set
+  # up (`flib schedule`, `flib menu`): a copy of Homebrew's real Python interpreter that
+  # loads the framework through opt, signed ad hoc, so it survives upgrades of flib and
+  # of Python. After an upgrade, only bring it up to date if it is there (a no-op when
+  # it already is, e.g. for an update of flib alone). No LaunchAgent is touched.
   post_install_steps do
-    copy "bin/python", "bin/flib-python", source_base: :libexec, target_base: :libexec
-    set_permissions "bin/flib-python", "0755", base: :libexec, recursive: false
+    # Bytecode, compiled once here (bottles never carry it), so that running flib
+    # never writes __pycache__ into the keg.
+    run "bin/python",
+        base:           :libexec,
+        args:           ["-I", "-m", "compileall", "-q", "-j", "0", "{{libexec}}/lib"],
+        writable_paths: ["lib"],
+        writable_base:  :libexec,
+        must_succeed:   false # CI checks that running flib writes no bytecode
+    if_path_exists "flib/pyvenv.cfg", base: :var do
+      run "bin/python",
+          base:           :libexec,
+          args:           ["-I", "-B", "-c", "from file_librarian import scheduler; scheduler.prepare_interpreter()"],
+          writable_paths: ["flib"],
+          writable_base:  :var,
+          must_succeed:   false
+    end
   end
 
   def caveats
@@ -62,10 +87,6 @@ class Flib < Formula
       search your library:
         https://github.com/luizpereiradev/file-librarian/blob/main/docs/mcp.md
 
-      First steps:
-        flib init       # a few questions and a trial on copies of your files
-        flib simulate   # shows what it would do, without moving anything
-
       After `brew upgrade flib`, run:
         flib schedule --refresh
       It re-installs an existing daily run or watch mode and rebuilds the menu
@@ -73,7 +94,8 @@ class Flib < Formula
       run from reading a folder, `flib schedule` checks and says what to allow.
 
       Before `brew uninstall flib`, run `flib menu --remove` and
-      `flib schedule --remove`. Your files, index and configuration stay.
+      `flib schedule --remove`; afterwards, `rm -rf #{var}/flib` removes flib's
+      interpreter. Your files, index and configuration stay.
     EOS
     if version.to_s.match?(/[a-z]/i)
       notes += <<~EOS
@@ -81,11 +103,22 @@ class Flib < Formula
         This is #{version}, a pre-release of file-librarian.
       EOS
     end
-    notes
+    notes + <<~EOS
+
+      Next: flib init, then flib simulate (shows what it would do, without
+      moving anything; it classifies for real, so excerpts go to your provider).
+    EOS
   end
 
   test do
-    assert_match "flib #{version.major_minor_patch}", shell_output("#{bin}/flib --version")
+    # Tags carry their own version from v0.1.0-rc2 on (0.1.0-rc2 is 0.1.0rc2 in
+    # Python's spelling); v0.1.0-rc1 still said 0.1.0. Drop the exception with rc1.
+    expected = if version.to_s == "0.1.0-rc1"
+      "0.1.0"
+    else
+      version.to_s.delete("-")
+    end
+    assert_equal "flib #{expected}", shell_output("#{bin}/flib --version").strip
     system libexec/"bin/python", "-c", "import mcp, file_librarian.mcp_server"
 
     # A whole simulated run, offline: the fake provider files everything under the
