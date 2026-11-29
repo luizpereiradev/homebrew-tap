@@ -112,7 +112,9 @@ VERSION=0.1.0   # the tag without its v
 URL="https://github.com/luizpereiradev/file-librarian/archive/refs/tags/v$VERSION.tar.gz"
 SHA=$(curl -fsSL "$URL" | shasum -a 256 | cut -d' ' -f1)
 git switch -c "flib-$VERSION"
+# The new url and sha256; the old version's bottle block goes (bottle.yml writes the new one).
 sed -i '' -e "s|^  url .*|  url \"$URL\"|" -e "s|^  sha256 .*|  sha256 \"$SHA\"|" Formula/flib.rb
+perl -0pi -e 's/\n  bottle do\n.*?\n  end\n//s' Formula/flib.rb
 git commit -am "flib $VERSION" && git push -u origin "flib-$VERSION"
 gh pr create --fill
 ```
@@ -120,9 +122,8 @@ gh pr create --fill
 1. Wait for the pull request's **Tests**: `brew test-bot` audits, builds,
    tests and bottles the formula on each macOS, and pours and checks that
    bottle. Review the diff.
-2. Merge it (squash). The old bottle block stays until step 3; Homebrew does
-   not pour a bottle whose version differs from the formula's, so in between
-   it builds from source.
+2. Merge it (squash). Until step 3 there is no bottle for the new version,
+   so `brew install` builds from source in between.
 3. Publish: `gh workflow run bottle.yml --ref main` (or Actions > Bottles).
    It builds on macOS 15 and 26 from `main`, pours and checks each bottle,
    uploads them to the release `flib-<version>`, and commits the `bottle do`
