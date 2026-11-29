@@ -3,8 +3,8 @@ class Flib < Formula
 
   desc "Keeps your Downloads folder organized: an AI names and files, code moves"
   homepage "https://github.com/luizpereiradev/file-librarian"
-  url "https://github.com/luizpereiradev/file-librarian/archive/refs/tags/v0.1.0-rc1.tar.gz"
-  sha256 "41340303da2bdf492490fd52eaf53681fd315dbc4de80fc6927d43b0e599f34e"
+  url "https://github.com/luizpereiradev/file-librarian/archive/refs/tags/v0.1.0-rc2.tar.gz"
+  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
   license "MIT"
 
   livecheck do
@@ -12,12 +12,6 @@ class Flib < Formula
     regex(/^v?(\d+(?:\.\d+)+)$/i)
   end
 
-  bottle do
-    root_url "https://github.com/luizpereiradev/homebrew-tap/releases/download/flib-0.1.0-rc1"
-    rebuild 2
-    sha256 arm64_tahoe:   "eb2b5321d040b3d170f3caca21d1e3076720328fad765976c0cc988d32f687ca"
-    sha256 arm64_sequoia: "911bd7da5066305a71d3b1af8713433d43d34fe5af8a8a43c130cbe406becd0a"
-  end
 
   depends_on "uv" => :build
   # The lock has macOS wheels of cryptography for arm64 only: on Intel, uv would build
@@ -31,8 +25,7 @@ class Flib < Formula
   # them from PyPI while building, so the build needs the network; post-install and
   # the test never do. The build backends the lock does not cover (hatchling for flib;
   # setuptools and Cython for PyYAML's sdist) are pinned with hashes in the tarball's
-  # build-constraints.txt from v0.1.0-rc2 on; v0.1.0-rc1 has no such file, and uv
-  # resolves them under the project's 7-day quarantine.
+  # build-constraints.txt, and required (--require-build-hashes).
   allow_network_access! :build
 
   def install
@@ -46,10 +39,7 @@ class Flib < Formula
 
     virtualenv_create(libexec, "python3.15", system_site_packages: false)
     python = libexec/"bin/python"
-    build = []
-    if File.exist?("build-constraints.txt")
-      build = ["--build-constraints", "build-constraints.txt", "--require-build-hashes"]
-    end
+    build = ["--build-constraints", "build-constraints.txt", "--require-build-hashes"]
 
     # Exactly the locked versions, with their hashes, including the `mcp` extra.
     system "uv", "export", "--frozen", "--no-dev", "--no-emit-project", "--extra", "mcp",
@@ -117,14 +107,8 @@ class Flib < Formula
   end
 
   test do
-    # Tags carry their own version from v0.1.0-rc2 on (0.1.0-rc2 is 0.1.0rc2 in
-    # Python's spelling); v0.1.0-rc1 still said 0.1.0. Drop the exception with rc1.
-    expected = if version.to_s == "0.1.0-rc1"
-      "0.1.0"
-    else
-      version.to_s.delete("-")
-    end
-    assert_equal "flib #{expected}", shell_output("#{bin}/flib --version").strip
+    # The tag's version in Python's spelling: 0.1.0-rc2 is 0.1.0rc2.
+    assert_equal "flib #{version.to_s.delete("-")}", shell_output("#{bin}/flib --version").strip
     system libexec/"bin/python", "-c", "import mcp, file_librarian.mcp_server"
 
     # A whole simulated run, offline: the fake provider files everything under the

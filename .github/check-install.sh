@@ -15,10 +15,6 @@ if find "$(brew --prefix flib)/" -name '*.pyc' -newer "${stamp}" | grep -q .; th
   exit 1
 fi
 
-if ! "${python}" -I -B -c 'import file_librarian.scheduler.homebrew' 2>/dev/null; then
-  echo "::warning::this release of flib predates its Homebrew interpreter (scheduler.homebrew); not checked"
-  exit 0
-fi
 
 interpreter="${prefix}/var/flib/bin/flib-python"
 made="$("${python}" -I -B -c 'from file_librarian import scheduler; print(scheduler.prepare_interpreter())')"
