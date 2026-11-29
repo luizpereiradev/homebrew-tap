@@ -2,7 +2,7 @@ class Flib < Formula
   include Language::Python::Virtualenv
 
   desc "Keeps your Downloads folder organized: an AI names and files, code moves"
-  homepage "https://luizpereiradev.github.io/file-librarian/"
+  homepage "https://github.com/luizpereiradev/file-librarian"
   url "https://github.com/luizpereiradev/file-librarian/archive/refs/tags/v0.1.0-rc1.tar.gz"
   sha256 "41340303da2bdf492490fd52eaf53681fd315dbc4de80fc6927d43b0e599f34e"
   license "MIT"
@@ -55,7 +55,8 @@ class Flib < Formula
   def caveats
     notes = <<~EOS
       The MCP server is included: `flib mcp` lets Claude and other assistants
-      search your library (https://luizpereiradev.github.io/file-librarian/mcp/).
+      search your library:
+  https://github.com/luizpereiradev/file-librarian/blob/main/docs/mcp.md
 
       First steps:
         flib init       # a few questions and a trial on copies of your files

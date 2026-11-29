@@ -51,7 +51,7 @@ brew uninstall flib
 ```
 
 Your organized files, index, logs and configuration stay
-([where they are](https://luizpereiradev.github.io/file-librarian/getting-started/#uninstalling)).
+([where they are](https://github.com/luizpereiradev/file-librarian/blob/main/docs/getting-started.md#uninstalling)).
 
 ## Moving the formula to a new release
 
