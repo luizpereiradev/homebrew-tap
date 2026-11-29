@@ -4,7 +4,7 @@ class Flib < Formula
   desc "Keeps your Downloads folder organized: an AI names and files, code moves"
   homepage "https://github.com/luizpereiradev/file-librarian"
   url "https://github.com/luizpereiradev/file-librarian/archive/refs/tags/v0.1.0-rc2.tar.gz"
-  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+  sha256 "902ae44e5e2abaee87dd646af7982f5648af826b263c1f6c9e3bd0aabb6f9e1d"
   license "MIT"
 
   livecheck do
