@@ -37,21 +37,32 @@ caveats say so.
 
 ## Bottles
 
-Homebrew normally pours a **bottle**: the same environment, built by this
-repository's CI on GitHub's macOS runners from the formula above, so a Mac
-needs neither the network to PyPI nor current developer tools. Bottles are
-attached to this repository's releases (`flib-<version>`) with a GitHub build
-provenance attestation:
+Homebrew normally pours a **bottle**: the same environment, already built, so
+a Mac needs neither the network to PyPI nor current developer tools. Bottles
+are built and published only by [`bottle.yml`](.github/workflows/bottle.yml),
+which the repository owner starts by hand on `main`, after the formula change
+was reviewed and merged. It builds from the formula on `main` at that commit,
+on GitHub's macOS runners, and attaches the bottles to this repository's
+release `flib-<version>`. Nothing a pull request contains is built, loaded or
+published by it.
+
+Each bottle has a GitHub build provenance attestation:
 
 ```sh
-gh attestation verify flib--*.bottle.tar.gz --repo luizpereiradev/homebrew-tap
+gh attestation verify flib-*.bottle*.tar.gz --repo luizpereiradev/homebrew-tap
 ```
 
-A bottle holds only what the build above produced: the hash-checked
-packages, PyYAML built from its hash-checked sdist, flib built from the
-release tarball. Without a bottle for your macOS,
-`brew install` builds the same thing on your Mac (it then needs the network,
-and Homebrew requires current developer tools).
+That proves the file was built by this repository's `bottle.yml`, from the
+commit the attestation names, on a GitHub-hosted runner. It does not prove
+anything about what that commit's formula or file-librarian's release
+contain: for that, read the formula and the release it points to.
+
+A bottle holds only what the formula built: the hash-checked packages,
+PyYAML built from its hash-checked sdist, and flib built from the release
+tarball. GitHub has no macOS 27 runner yet; macOS 27 pours the macOS 26
+bottle. Without a bottle for your macOS, `brew install` builds the same thing
+on your Mac (it then needs the network, and Homebrew requires current
+developer tools).
 
 ## The interpreter the schedule runs
 
@@ -92,9 +103,9 @@ Your organized files, index, logs and configuration stay
 ## Moving the formula to a new release
 
 When file-librarian tags a release (`vX.Y.Z` or `vX.Y.Z-rcN`), a pull
-request with one commit moves the formula to it. Nothing else needs
-regenerating: the pinned versions and hashes are read from that release's
-`uv.lock` at build time.
+request moves the formula to it. Nothing else needs regenerating: the pinned
+versions and hashes are read from that release's `uv.lock` and
+`build-constraints.txt` at build time.
 
 ```sh
 VERSION=0.1.0   # the tag without its v
@@ -106,36 +117,42 @@ git commit -am "flib $VERSION" && git push -u origin "flib-$VERSION"
 gh pr create --fill
 ```
 
-1. Wait for the pull request's **Tests** to pass: `brew test-bot` audits,
-   builds, tests and bottles the formula on each macOS, and the bottle is
-   poured and checked.
-2. Publish: `gh workflow run publish.yml -f pull_request=<number> -f head_sha=<sha>`
-   (or Actions > Publish bottles). It uploads the bottles to the release
-   `flib-<version>`, adds the `bottle do` block to the formula and pushes to
-   `main`, which closes the pull request.
-3. **Tests** on `main` then installs the published bottle and tests it.
+1. Wait for the pull request's **Tests**: `brew test-bot` audits, builds,
+   tests and bottles the formula on each macOS, and pours and checks that
+   bottle. Review the diff.
+2. Merge it (squash). The old bottle block stays until step 3; Homebrew does
+   not pour a bottle whose version differs from the formula's, so in between
+   it builds from source.
+3. Publish: `gh workflow run bottle.yml --ref main` (or Actions > Bottles).
+   It builds on macOS 15 and 26 from `main`, pours and checks each bottle,
+   uploads them to the release `flib-<version>`, and commits the `bottle do`
+   block to `main`.
+4. Then run `gh workflow run tests.yml --ref main`: it installs the
+   published bottle as users get it and tests it. (Commits pushed by a
+   workflow's own token start no workflow.)
 
 The pre-release note in `brew info` and the caveats goes away by itself for a
-version without letters. When the formula moves past `v0.1.0-rc1`, remove the
-rc1 exception in its `test do` block. If a release needs a different Python,
-change `depends_on "python@3.x"` and the `virtualenv_create` line together.
+version without letters. If a release needs a different Python, change
+`depends_on "python@3.x"` and the `virtualenv_create` line together.
 
 ## CI
 
 - [`tests.yml`](.github/workflows/tests.yml): on pull requests, `brew
   test-bot` (style, `audit --strict`, a from-source build, `brew test`,
-  linkage, the bottle) on macOS 15 and 26, then the bottle is poured and
-  checked. On `main`, the formula as users get it is installed and tested.
+  linkage, a bottle that is poured and checked, then discarded) on macOS 15
+  and 26. On `main`, the formula as users get it is installed and tested.
   Both run [`check-install.sh`](.github/check-install.sh): it fails if the
   interpreter the schedule would run is not `var/flib/bin/flib-python`, loads
   Python by a versioned Cellar path, is not validly signed, is not itself the
   running process, or if running flib writes bytecode into the keg.
-- [`publish.yml`](.github/workflows/publish.yml): only by hand
-  (`workflow_dispatch`, so never from a fork), on `main`; the only job with
-  write access (`contents: write`, for the release and the push).
+- [`bottle.yml`](.github/workflows/bottle.yml): by hand only, on `main`, by
+  the repository owner. Its build jobs are read-only; only its publish job
+  can write (`contents: write` for the release and the bottle block,
+  `id-token`/`attestations: write` for the provenance), and it builds
+  nothing.
 - Actions are pinned by commit SHA, jobs get the least permissions they need,
-  `brew` gets a GitHub token only for `audit --online` and publishing (never
-  in a build, which runs code from PyPI), and zizmor lints the workflows.
+  `brew` gets a GitHub token only for `audit --online` (never in a build,
+  which runs code from PyPI), and zizmor lints the workflows.
 
 `brew test` (offline) checks `flib --version` exactly, the MCP server import,
 `flib check-config` and a whole `flib simulate` on a generated configuration

@@ -1,0 +1,130 @@
+name: Bottles
+
+# Builds and publishes the bottles of the formula as it is on main, after its
+# change was reviewed and merged. Started by hand (Actions > Bottles > Run
+# workflow) by the repository owner, on main only: nothing a pull request
+# contains (its formula, its workflows, its artifacts) is built, loaded or
+# published here. The build jobs have read-only permissions; only the publish
+# job can write, and it runs main's formula only to merge the bottle block.
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: bottles
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash -xeuo pipefail {0}
+
+jobs:
+  build:
+    name: Build the bottle (${{ matrix.os }})
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    strategy:
+      fail-fast: true
+      matrix:
+        # GitHub has no macOS 27 image yet: macOS 27 pours the macOS 26 bottle.
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    permissions:
+      contents: read # main, at the commit this run started from
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_ANALYTICS: "1"
+    steps:
+      # Actions are pinned to full commit SHAs; Dependabot keeps them current.
+      # setup-homebrew checks out this repository at github.sha as the tap. No token
+      # for brew: the build runs code from PyPI.
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@ceec4e8419bb3c97ce96e9dda7738499ed5f869d # 2026.11.14.1
+        with:
+          brew-gh-api-token: ""
+      - name: Build from source, for a bottle
+        run: brew install --build-bottle --verbose luizpereiradev/tap/flib
+      - name: Test
+        run: brew test --verbose luizpereiradev/tap/flib
+      - name: Bottle
+        run: |
+          version="$(brew info --json=v2 luizpereiradev/tap/flib | jq -r '.formulae[0].versions.stable')"
+          brew bottle --json --verbose \
+            --root-url="https://github.com/${GITHUB_REPOSITORY}/releases/download/flib-${version}" \
+            luizpereiradev/tap/flib
+          mkdir bottles
+          mv ./*.bottle*.tar.gz ./*.bottle*.json bottles/
+      - name: Pour that bottle and check what it installs
+        run: |
+          brew uninstall --formula flib
+          brew install bottles/*.bottle*.tar.gz
+          brew test luizpereiradev/tap/flib
+          bash "$(brew --repository luizpereiradev/tap)/.github/check-install.sh"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bottle-${{ matrix.os }}
+          path: bottles/
+          if-no-files-found: error
+
+  publish:
+    name: Publish the bottles and their bottle block
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    runs-on: macos-15
+    timeout-minutes: 20
+    permissions:
+      attestations: write # build provenance for the bottles
+      contents: write # the release with the bottles, and the bottle block on main
+      id-token: write # signing the provenance
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_ANALYTICS: "1"
+    steps:
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@ceec4e8419bb3c97ce96e9dda7738499ed5f869d # 2026.11.14.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }} # for the push to main
+          brew-gh-api-token: ""
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bottle-*
+          path: bottles
+          merge-multiple: true
+      - name: Name the files as Homebrew downloads them
+        id: files
+        working-directory: bottles
+        run: |
+          version="$(jq -r 'first(.[]).formula.pkg_version' ./*.json)"
+          echo "tag=flib-${version}" >> "$GITHUB_OUTPUT"
+          for json in ./*.json; do
+            local_name="$(jq -r 'first(.[]).bottle.tags | first(.[]).local_filename' "$json")"
+            name="$(jq -r 'first(.[]).bottle.tags | first(.[]).filename' "$json")"
+            mv "$local_name" "$name"
+          done
+          ls -l
+      - name: Generate build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: bottles/*.tar.gz
+      - name: Upload to the release (never over an existing file)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.files.outputs.tag }}
+        run: |
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "$TAG" --notes "Bottles of flib, built by bottle.yml from ${GITHUB_SHA}."
+          fi
+          gh release upload "$TAG" bottles/*.tar.gz --repo "$GITHUB_REPOSITORY"
+      - name: Write the bottle block on main
+        run: |
+          tap="$(brew --repository luizpereiradev/tap)"
+          brew bottle --merge --write --no-commit bottles/*.json
+          cd "$tap"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/flib.rb
+          git commit -m "flib: bottles built by bottle.yml from ${GITHUB_SHA::7}"
+          git push origin "HEAD:main"

@@ -76,8 +76,7 @@ class Flib < Formula
         base:           :libexec,
         args:           ["-I", "-m", "compileall", "-q", "-j", "0", "{{libexec}}/lib"],
         writable_paths: ["lib"],
-        writable_base:  :libexec,
-        must_succeed:   false # CI checks that running flib writes no bytecode
+        writable_base:  :libexec
     if_path_exists "flib/pyvenv.cfg", base: :var do
       run "bin/python",
           base:           :libexec,
