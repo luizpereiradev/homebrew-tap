@@ -1,0 +1,64 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  formula:
+    name: style, audit, install and test flib
+    # Pinned image, as in file-librarian's own CI; review it with that one.
+    runs-on: macos-15
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_ANALYTICS: "1"
+    steps:
+      # Actions are pinned to full commit SHAs; Dependabot keeps them current.
+      # setup-homebrew checks this repository out as the luizpereiradev/tap tap.
+      - uses: Homebrew/actions/setup-homebrew@ceec4e8419bb3c97ce96e9dda7738499ed5f869d # 2026.11.14.1
+      - name: Style
+        run: brew style luizpereiradev/tap
+      - name: Audit
+        run: brew audit --strict --online --formula luizpereiradev/tap/flib
+      - name: Install (builds the environment from the tag's uv.lock)
+        run: time brew install --build-from-source --verbose luizpereiradev/tap/flib
+      - name: Test (offline)
+        run: brew test --verbose luizpereiradev/tap/flib
+      - name: Linkage
+        run: brew linkage --test luizpereiradev/tap/flib
+      - name: What the install records for LaunchAgents
+        # The interpreter flib's agents would run: the opt path once flib knows it
+        # (file-librarian after v0.1.0-rc1), the versioned Cellar path before.
+        run: |
+          libexec="$(brew --prefix flib)/libexec"
+          "$libexec/bin/python" -I -c 'from file_librarian import scheduler; print(scheduler.program()[0])'
+          test -x "$libexec/bin/flib-python"
+      - name: Uninstall
+        run: brew uninstall flib
+
+  workflows:
+    name: Workflow lint (zizmor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
+        with:
+          version: "1.32.0"
+          advanced-security: false
+          persona: pedantic
