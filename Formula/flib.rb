@@ -3,20 +3,13 @@ class Flib < Formula
 
   desc "Keeps your Downloads folder organized: an AI names and files, code moves"
   homepage "https://github.com/luizpereiradev/file-librarian"
-  url "https://github.com/luizpereiradev/file-librarian/archive/refs/tags/v0.1.0-rc2.tar.gz"
-  sha256 "902ae44e5e2abaee87dd646af7982f5648af826b263c1f6c9e3bd0aabb6f9e1d"
+  url "https://github.com/luizpereiradev/file-librarian/archive/refs/tags/v0.1.0-rc3.tar.gz"
+  sha256 "7da7e8e8f44a50effa1279cf31a19e253181a90e29ea9d7d12256e024600fced"
   license "MIT"
 
   livecheck do
     url :stable
     regex(/^v?(\d+(?:\.\d+)+)$/i)
-  end
-
-  bottle do
-    root_url "https://github.com/luizpereiradev/homebrew-tap/releases/download/flib-0.1.0-rc2"
-    rebuild 1
-    sha256 arm64_tahoe:   "1b9fefa0558256752ef444d4b2f842810eab2dfa5a31ef0b51b95d7fecc55aad"
-    sha256 arm64_sequoia: "f4abed21054198c17f1b76e9a22888d388fa2d29f735681486fc9d463d1a6638"
   end
 
   depends_on "uv" => :build
