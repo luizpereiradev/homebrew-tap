@@ -11,7 +11,7 @@ flib simulate    # shows what it would do, without moving anything
 ```
 
 macOS on Apple silicon only. `brew info luizpereiradev/tap/flib` shows the
-version it installs; when that is a pre-release (such as `0.1.0-rc2`), its
+version it installs; when that is a pre-release (such as `0.1.0-rc3`), its
 caveats say so.
 
 ## What it installs
