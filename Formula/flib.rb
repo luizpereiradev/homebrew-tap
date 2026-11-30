@@ -12,6 +12,13 @@ class Flib < Formula
     regex(/^v?(\d+(?:\.\d+)+)$/i)
   end
 
+  bottle do
+    root_url "https://github.com/luizpereiradev/homebrew-tap/releases/download/flib-0.1.0-rc3"
+    rebuild 1
+    sha256 arm64_tahoe:   "b93821907468ba28649eae265a6a54c3fdf501eb51b745b71f1c887e849f3527"
+    sha256 arm64_sequoia: "136c883e2b9fa8bb9c4c831b1491f6748c0963c7b1a6b2b5a196f7494980af14"
+  end
+
   depends_on "uv" => :build
   # The lock has macOS wheels of cryptography for arm64 only: on Intel, uv would build
   # it from its sdist, with Rust.
