@@ -42,7 +42,7 @@ jobs:
       # Actions are pinned to full commit SHAs; Dependabot keeps them current.
       # No GitHub token for brew: nothing it builds (which runs code from PyPI) needs one.
       - name: Set up Homebrew
-        uses: Homebrew/actions/setup-homebrew@ceec4e8419bb3c97ce96e9dda7738499ed5f869d # 2026.11.14.1
+        uses: Homebrew/actions/setup-homebrew@b4c226ae32acab42c7c2c0745ad224a1e9958022 # 2026.11.30.1
         with:
           brew-gh-api-token: ""
       - run: brew test-bot --only-cleanup-before
@@ -78,7 +78,7 @@ jobs:
       HOMEBREW_NO_ANALYTICS: "1"
     steps:
       - name: Set up Homebrew
-        uses: Homebrew/actions/setup-homebrew@ceec4e8419bb3c97ce96e9dda7738499ed5f869d # 2026.11.14.1
+        uses: Homebrew/actions/setup-homebrew@b4c226ae32acab42c7c2c0745ad224a1e9958022 # 2026.11.30.1
         with:
           brew-gh-api-token: ""
       - name: Style
